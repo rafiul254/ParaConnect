@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --paper: #faf6ec;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply font-sans text-stone-900 antialiased;
+  background-color: var(--paper);
+  /* faint jali (lattice) pattern — a nod to Bengali alpona / terracotta screens */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%230F5C45' stroke-opacity='0.055' stroke-width='1'%3E%3Cpath d='M28 4 52 28 28 52 4 28Z'/%3E%3Cpath d='M28 16 40 28 28 40 16 28Z'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+h1, h2, h3 {
+  @apply font-display;
+  letter-spacing: -0.01em;
+}
+
+/* Elderly-friendly mode: bump the root font size so every rem-based
+   Tailwind size scales up together. */
+.elderly-root {
+  font-size: 118%;
+}
+
+/* Visible focus everywhere (WCAG 2.1 AA) */
+:focus-visible {
+  outline: 3px solid #0f5c45;
+  outline-offset: 2px;
+}
+.on-dark :focus-visible {
+  outline-color: #fff;
+}
+
+/* Hand-drawn style underline used under page titles */
+.title-squiggle {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8' viewBox='0 0 48 8'%3E%3Cpath d='M0 4c6 0 6-3 12-3s6 6 12 6 6-6 12-6 6 3 12 3' fill='none' stroke='%23F28C28' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-position: left bottom;
+  background-size: 48px 8px;
+  padding-bottom: 10px;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Print: only the complaint sheet prints (Export complaint PDF/print) */
+@media print {
+  body { background: #fff !important; }
+  body * {
+    visibility: hidden;
+  }
+  #complaint-print,
+  #complaint-print * {
+    visibility: visible;
+  }
+  #complaint-print {
+    position: absolute;
+    inset: 0;
+    padding: 24px;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+}
