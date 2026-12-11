@@ -3,8 +3,11 @@ import type { ReactNode } from 'react';
 import './globals.css';
 import { StoreProvider } from '@/lib/store';
 
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
+    || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000');
+
 export const metadata: Metadata = {
-    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://paraconnect.vercel.app'),
+    metadataBase: new URL(siteUrl),
     title: 'ParaConnect — পাড়াকানেক্ট',
     description: 'Hyperlocal digital hub for your para: report civic issues, keep it clean and green, help neighbours, stay safe together.',
 };
