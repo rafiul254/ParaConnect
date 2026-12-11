@@ -4,8 +4,8 @@ export type Lang = 'bn' | 'en';
 export type Role = 'resident' | 'moderator';
 
 export type IssueCategory =
-  | 'road' | 'drain' | 'streetlight' | 'waste'
-  | 'water' | 'electricity' | 'mosquito' | 'other';
+    | 'road' | 'drain' | 'streetlight' | 'waste'
+    | 'water' | 'electricity' | 'mosquito' | 'other';
 
 export type Severity = 'low' | 'medium' | 'high';
 export type IssueStatus = 'reported' | 'acknowledged' | 'in_progress' | 'resolved';
@@ -15,8 +15,8 @@ export type Urgency = 'low' | 'medium' | 'high';
 export type HelpStatus = 'open' | 'fulfilled';
 
 export type AlertType =
-  | 'waterlogging' | 'manhole' | 'fire' | 'dengue'
-  | 'snake' | 'crime' | 'heatwave' | 'flood' | 'other';
+    | 'waterlogging' | 'manhole' | 'fire' | 'dengue'
+    | 'snake' | 'crime' | 'heatwave' | 'flood' | 'other';
 
 export type WasteType = 'organic' | 'plastic' | 'paper' | 'glass' | 'ewaste' | 'hazardous';
 export type ShareType = 'give' | 'lend' | 'food';
@@ -173,4 +173,6 @@ export interface AppState {
   elderly: boolean;
   tourDone: boolean;
   seededAt?: number;
+  /** Alerts a person removed from their own map and list (userId → alert ids). */
+  dismissedAlerts?: Record<string, string[]>;
 }

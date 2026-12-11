@@ -52,7 +52,14 @@ interface Store {
   claimItem: (id: string) => void;
   addNotice: (n: Notice) => void;
   postAlert: (a: Alert) => void;
-  confirmAlert: (alertId: string) => void;
+  /** Alerts that are live for everyone (active and not expired). */
+  liveAlerts: Alert[];
+  /** Live alerts minus the ones this person removed from their map. */
+  activeAlerts: Alert[];
+  hiddenAlertCount: number;
+  toggleAlertSafe: (alertId: string) => void;
+  dismissAlert: (alertId: string) => void;
+  restoreAlerts: () => void;
   deactivateAlert: (alertId: string) => void;
   updateCheckin: (checkinId: string, status: CheckinStatus, note?: string) => void;
   markOk: () => void;
@@ -138,6 +145,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const t = useCallback((key: TKey) => dict[state.lang][key] ?? key, [state.lang]);
   const tx = useCallback((bn?: string | null, en?: string | null) => pick(state.lang, bn, en), [state.lang]);
   const num = useCallback((n: number | string) => numL(n, state.lang), [state.lang]);
+  const liveAlerts = useMemo(() => state.alerts.filter((a) => a.isActive && new Date(a.expiresAt) > new Date()), [state.alerts]);
+  const dismissed = state.userId ? state.dismissedAlerts?.[state.userId] : undefined;
+  const activeAlerts = useMemo(() => liveAlerts.filter((a) => !dismissed?.includes(a.id)), [liveAlerts, dismissed]);
   const user = useMemo(() => state.users.find((u) => u.id === state.userId) ?? null, [state.users, state.userId]);
 
   const login = useCallback((userId: string) => {
@@ -216,14 +226,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       let next: AppState = {
         ...s,
         issues: s.issues.map((i) => (i.id === issueId
-          ? { ...i, status, resolvedAt: status === 'resolved' ? new Date().toISOString() : i.resolvedAt }
-          : i)),
+            ? { ...i, status, resolvedAt: status === 'resolved' ? new Date().toISOString() : i.resolvedAt }
+            : i)),
         statusLogs: [...s.statusLogs, { id: uid(), issueId, status, note, noteEn: note, changedBy: s.userId ?? 'u2', changedAt: new Date().toISOString() }],
       };
       next = { ...next, notifications: notify(next, issue.reporterId, 'issue',
-        { bn: 'আপনার রিপোর্টের অবস্থা বদলেছে', en: 'Your report status changed' },
-        { bn: `“${issue.title}” এখন: ${statusById(status).bn}`, en: `“${issue.titleEn}” is now: ${statusById(status).en}` },
-        `/issues/${issueId}`) };
+            { bn: 'আপনার রিপোর্টের অবস্থা বদলেছে', en: 'Your report status changed' },
+            { bn: `“${issue.title}” এখন: ${statusById(status).bn}`, en: `“${issue.titleEn}” is now: ${statusById(status).en}` },
+            `/issues/${issueId}`) };
       return next;
     });
     toast('toastStatusUpdated');
@@ -240,8 +250,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const req = s.helpRequests.find((h) => h.id === requestId);
       let next: AppState = { ...s, helpResponses: [...s.helpResponses, { id: uid(), requestId, helperId: s.userId, message, createdAt: new Date().toISOString() }] };
       if (req) next = { ...next, notifications: notify(next, req.requesterId, 'help',
-        { bn: 'আপনার অনুরোধে সাড়া এসেছে', en: 'Someone responded to your request' },
-        { bn: req.title, en: req.titleEn }, '/help') };
+            { bn: 'আপনার অনুরোধে সাড়া এসেছে', en: 'Someone responded to your request' },
+            { bn: req.title, en: req.titleEn }, '/help') };
       return next;
     });
     toast('toastResponseSent');
@@ -254,8 +264,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const helpers = s.helpResponses.filter((r) => r.requestId === requestId).map((r) => r.helperId);
       next = { ...next, users: next.users.map((u) => (helpers.includes(u.id) ? { ...u, helperPoints: u.helperPoints + 10 } : u)) };
       if (req) next = { ...next, notifications: notify(next, req.requesterId, 'help',
-        { bn: 'অনুরোধ পূরণ হয়েছে', en: 'Your request was fulfilled' },
-        { bn: req.title, en: req.titleEn }, '/help') };
+            { bn: 'অনুরোধ পূরণ হয়েছে', en: 'Your request was fulfilled' },
+            { bn: req.title, en: req.titleEn }, '/help') };
       return next;
     });
     toast('toastFulfilled');
@@ -302,32 +312,44 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const postAlert = useCallback((a: Alert) => {
     setState((s) => {
       const checkins = s.watch
-        .filter((w) => w.needsCheckins)
-        .map((w) => {
-          const buddy = s.buddies.find((b) => b.watchUserId === w.userId);
-          return buddy ? { id: uid(), alertId: a.id, watchUserId: w.userId, buddyId: buddy.buddyId, status: 'pending' as const, updatedAt: new Date().toISOString() } : null;
-        })
-        .filter(Boolean) as AppState['checkins'];
+          .filter((w) => w.needsCheckins)
+          .map((w) => {
+            const buddy = s.buddies.find((b) => b.watchUserId === w.userId);
+            return buddy ? { id: uid(), alertId: a.id, watchUserId: w.userId, buddyId: buddy.buddyId, status: 'pending' as const, updatedAt: new Date().toISOString() } : null;
+          })
+          .filter(Boolean) as AppState['checkins'];
       let next: AppState = { ...s, alerts: [a, ...s.alerts], checkins: [...s.checkins, ...checkins] };
       checkins.forEach((c) => {
         next = { ...next, notifications: notify(next, c.buddyId, 'checkin',
-          { bn: 'নতুন সতর্কতা — চেক-ইন দরকার', en: 'New alert — check-in needed' },
-          { bn: a.title, en: a.titleEn }, '/safety') };
+              { bn: 'নতুন সতর্কতা — চেক-ইন দরকার', en: 'New alert — check-in needed' },
+              { bn: a.title, en: a.titleEn }, '/safety') };
       });
       return next;
     });
     toast('toastAlertPosted');
   }, [toast]);
 
-  const confirmAlert = useCallback((alertId: string) => {
+  const toggleAlertSafe = useCallback((alertId: string) => {
     setState((s) => {
       if (!s.userId) return s;
       const list = s.alertConfirmations[alertId] ?? [];
-      if (list.includes(s.userId)) return s;
-      return { ...s, alertConfirmations: { ...s.alertConfirmations, [alertId]: [...list, s.userId] } };
+      const next = list.includes(s.userId) ? list.filter((id) => id !== s.userId) : [...list, s.userId];
+      return { ...s, alertConfirmations: { ...s.alertConfirmations, [alertId]: next } };
     });
-    toast('toastConfirmed');
+  }, []);
+
+  const dismissAlert = useCallback((alertId: string) => {
+    setState((s) => {
+      if (!s.userId) return s;
+      const mine = s.dismissedAlerts?.[s.userId] ?? [];
+      return { ...s, dismissedAlerts: { ...s.dismissedAlerts, [s.userId]: [...mine, alertId] } };
+    });
+    toast('toastAlertHidden');
   }, [toast]);
+
+  const restoreAlerts = useCallback(() => {
+    setState((s) => (s.userId ? { ...s, dismissedAlerts: { ...s.dismissedAlerts, [s.userId]: [] } } : s));
+  }, []);
 
   const deactivateAlert = useCallback((alertId: string) => {
     setState((s) => ({ ...s, alerts: s.alerts.map((a) => (a.id === alertId ? { ...a, isActive: false } : a)) }));
@@ -344,8 +366,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (ck && status === 'needs_help') {
         s.users.filter((u) => u.role === 'moderator').forEach((m) => {
           next = { ...next, notifications: notify(next, m.id, 'checkin',
-            { bn: 'সাহায্য দরকার — চেক-ইন', en: 'Help needed — check-in' },
-            { bn: 'একজন প্রতিবেশী সাহায্য চেয়েছেন', en: 'A neighbour has asked for help' }, '/moderator') };
+                { bn: 'সাহায্য দরকার — চেক-ইন', en: 'Help needed — check-in' },
+                { bn: 'একজন প্রতিবেশী সাহায্য চেয়েছেন', en: 'A neighbour has asked for help' }, '/moderator') };
         });
       }
       return next;
@@ -366,8 +388,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         next = {
           ...next,
           notifications: notify(next, b.buddyId, 'checkin',
-            { bn: 'প্রতিবেশী ভালো আছেন', en: 'Neighbour is safe' },
-            { bn: `${me?.name ?? ''} “আমি ভালো আছি” চিহ্নিত করেছেন`, en: `${me?.nameEn ?? ''} marked “I'm OK”` }, '/safety'),
+              { bn: 'প্রতিবেশী ভালো আছেন', en: 'Neighbour is safe' },
+              { bn: `${me?.name ?? ''} “আমি ভালো আছি” চিহ্নিত করেছেন`, en: `${me?.nameEn ?? ''} marked “I'm OK”` }, '/safety'),
         };
       });
       return next;
@@ -440,14 +462,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     addIssue, toggleUpvote, addComment, setIssueStatus,
     addHelpRequest, respondHelp, fulfillHelp,
     rsvp, addEvent, addImpact, addShareItem, claimItem, addNotice,
-    postAlert, confirmAlert, deactivateAlert, updateCheckin, markOk,
+    postAlert, toggleAlertSafe, dismissAlert, restoreAlerts, liveAlerts, activeAlerts, hiddenAlertCount: liveAlerts.length - activeAlerts.length, deactivateAlert, updateCheckin, markOk,
     setWatchEnabled, addBuddy, addResource, toggleResource,
     markNotificationsRead, simulateEmergency, resetDemo, updateSchedule,
   }), [
     state, user, ready, t, tx, num, toasts, toast, login, signIn, register, logout, setLang, setElderly, setTourDone,
     addIssue, toggleUpvote, addComment, setIssueStatus, addHelpRequest, respondHelp,
     fulfillHelp, rsvp, addEvent, addImpact, addShareItem, claimItem, addNotice,
-    postAlert, confirmAlert, deactivateAlert, updateCheckin, markOk, setWatchEnabled,
+    postAlert, toggleAlertSafe, dismissAlert, restoreAlerts, liveAlerts, activeAlerts, deactivateAlert, updateCheckin, markOk, setWatchEnabled,
     addBuddy, addResource, toggleResource, markNotificationsRead, simulateEmergency, resetDemo, updateSchedule,
   ]);
 
