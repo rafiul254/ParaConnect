@@ -12,7 +12,7 @@
 ![Tests](https://img.shields.io/badge/tests-36_passing-0F5C45)
 ![Languages](https://img.shields.io/badge/UI-বাংলা_%2B_English-F28C28)
 
-[Live demo](https://YOUR-APP.vercel.app) · [Demo video](https://YOUR-VIDEO-LINK) · [Run locally](#getting-started)
+[Live demo](https://paraconnect-1.vercel.app/) · [Demo video](https://youtu.be/-_-as8b1ACc) · [Run locally](#getting-started)
 
 *Built for the TechArenaX Vibe Coding Challenge — Season 01 · Theme 02: Connect Communities*
 
